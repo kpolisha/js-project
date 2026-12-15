@@ -155,3 +155,19 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# PostgreSQL
+pgdata/
+postgres-data/
+*.dump
+*.backup
+*.sql.gz
+
+# IDEs
+.vscode/
+.idea/
+
+# OS system files
+Thumbs.db
+Desktop.ini
+.DS_Store
