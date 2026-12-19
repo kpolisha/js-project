@@ -1,44 +1,67 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { dishes } from './dishes';
 
-type Quantities = Record<string, number>;
-const key = 'na-obed.cart.v1';
+export type Quantities = Record<string, number>;
+
+const STORAGE_KEY = 'na-obed.cart.v1';
 
 function loadCart(): Quantities {
   try {
-    const saved = JSON.parse(localStorage.getItem(key) || '{}');
-    const quantities: Quantities = {};
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const result: Quantities = {};
+
     for (const dish of dishes) {
-      const quantity = saved?.[dish.id];
-      if (Number.isSafeInteger(quantity) && quantity > 0) {
-        quantities[dish.id] = quantity;
+      const value = parsed[dish.id];
+      if (typeof value === 'number' && Number.isSafeInteger(value) && value > 0) {
+        result[dish.id] = value;
       }
     }
-    return quantities;
+    return result;
   } catch {
     return {};
   }
 }
 
 export function useCart() {
-  const [quantities, setQuantities] = useState(loadCart);
+  const [quantities, setQuantities] = useState<Quantities>(loadCart);
+
   useEffect(() => {
-    try { localStorage.setItem(key, JSON.stringify(quantities)); }
-    catch { /* Корзиной можно пользоваться и без доступа к хранилищу. */ }
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(quantities));
+    } catch {
+      // Корзиной можно пользоваться и без доступа к хранилищу.
+    }
   }, [quantities]);
 
   function change(id: string, delta: number) {
-    setQuantities(prev => ({ ...prev, [id]: Math.max(0, (prev[id] || 0) + delta) }));
+    setQuantities((prev) => {
+      const nextValue = Math.max(0, (prev[id] ?? 0) + delta);
+      if (nextValue === 0) {
+        const { [id]: _removed, ...rest } = prev;
+        return rest;
+      }
+      return { ...prev, [id]: nextValue };
+    });
   }
 
-  const items = dishes.filter(d => quantities[d.id] > 0);
-  let total = 0;
-  let count = 0;
-  for (const dish of items) {
-    const quantity = quantities[dish.id];
-    count += quantity;
-    total += quantity * dish.price;
+  function clear() {
+    setQuantities({});
   }
-  return { quantities, change, items, total, count };
+
+  const items = dishes
+    .filter((dish) => (quantities[dish.id] ?? 0) > 0)
+    .map((dish) => ({
+      dish,
+      quantity: quantities[dish.id] ?? 0,
+    }));
+
+  const count = items.reduce((sum, item) => sum + item.quantity, 0);
+  // Только ориентир для UI; финальные суммы, скидки и доставка приходят с бэкенда.
+  const estimatedSubtotal = items.reduce((sum, item) => sum + item.quantity * item.dish.price, 0);
+
+  return { quantities, change, clear, items, count, estimatedSubtotal };
 }
+
 export type Cart = ReturnType<typeof useCart>;
