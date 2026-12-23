@@ -233,7 +233,7 @@ enum UserRole {
 
 // Таблица restaurants
 model Restaurant {
-  id             BigInt                       @id(default: autoincrement())
+  id             BigInt                       @id @default(autoincrement())
   name           String                       @unique
   address        String
   phone          String?
@@ -249,7 +249,7 @@ model Restaurant {
 
 // Таблица users (клиенты и курьеры)
 model User {
-  id             BigInt                       @id(default: autoincrement())
+  id             BigInt                       @id @default(autoincrement())
   email          String                       @unique
   passwordHash   String
   role           UserRole                     // 'client' или 'courier'
@@ -258,14 +258,13 @@ model User {
   
   orders         Order[]                      // Заказы клиента/курьера
   addresses      DeliveryAddress[]             // Адреса доставки
-  assignedOrders Order[]                      @relation("AssignedOrder") // Заказы, назначенные этому курьеру
   
   @@index([role, email])                     // Поиск пользователей по роли и email
 }
 
 // Таблица dishes (блюды)
 model Dish {
-  id             BigInt                       @id(default: autoincrement())
+  id             BigInt                       @id @default(autoincrement())
   restaurantId   BigInt                       // FK к restaurants
   name           String
   description    String?
@@ -283,7 +282,7 @@ model Dish {
 
 // Таблица orders (заказы)
 model Order {
-  id                    BigInt                       @id(default: autoincrement())
+  id                    BigInt                       @id @default(autoincrement())
   restaurantId          BigInt?                     // FK к restaurants (SET NULL при удалении ресторана)
   userId                BigInt                      // FK к users (RESTRICT — нельзя удалить клиента с заказами)
   deliveryAddressId     BigInt                      // FK к delivery_addresses
@@ -306,7 +305,7 @@ model Order {
 
 // Таблица order_items (позиции заказов)
 model OrderItem {
-  id              BigInt                       @id(default: autoincrement())
+  id              BigInt                       @id @default(autoincrement())
   orderId         BigInt                       // FK к orders (CASCADE)
   dishId          BigInt                       // FK к dishes (RESTRICT)
   quantity        Int                          // integer > 0
@@ -322,7 +321,7 @@ model OrderItem {
 
 // Таблица delivery_addresses (адреса доставки)
 model DeliveryAddress {
-  id              BigInt                       @id(default: autoincrement())
+  id              BigInt                       @id @default(autoincrement())
   userId          BigInt                       // FK к users (CASCADE)
   street          String
   houseNumber     String
