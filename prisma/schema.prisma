@@ -1,0 +1,124 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum OrderStatus {
+  awaiting_payment
+  paid
+  accepted
+  delivering
+  delivered
+  closed
+}
+
+enum UserRole {
+  client
+  courier
+  admin
+}
+
+model Restaurant {
+  id        BigInt   @id @default(autoincrement())
+  name      String   @unique
+  address   String
+  phone     String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  dishes Dish[]
+  orders Order[]
+
+  @@index([name])
+}
+
+model User {
+  id           BigInt   @id @default(autoincrement())
+  email        String   @unique
+  passwordHash String
+  role         UserRole
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  orders         Order[]
+  assignedOrders Order[]         @relation("AssignedOrder")
+  addresses      DeliveryAddress[]
+
+  @@index([role, email])
+}
+
+model Dish {
+  id           BigInt   @id @default(autoincrement())
+  restaurantId BigInt
+  name         String
+  description  String?
+  price        Decimal
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  restaurant Restaurant  @relation(fields: [restaurantId], references: [id])
+  orderItems OrderItem[]
+
+  @@unique([restaurantId, name])
+  @@index([restaurantId])
+}
+
+model Order {
+  id                BigInt      @id @default(autoincrement())
+  restaurantId      BigInt?
+  userId            BigInt
+  deliveryAddressId BigInt
+  assignedCourierId BigInt?
+  status            OrderStatus @default(awaiting_payment)
+  totalPrice        Decimal
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  restaurant      Restaurant?     @relation(fields: [restaurantId], references: [id], onDelete: SetNull)
+  user            User            @relation(fields: [userId], references: [id], onDelete: Restrict)
+  deliveryAddress DeliveryAddress @relation(fields: [deliveryAddressId], references: [id])
+  assignedCourier User?           @relation("AssignedOrder", fields: [assignedCourierId], references: [id], onDelete: SetNull)
+  orderItems      OrderItem[]
+
+  @@index([restaurantId, status])
+  @@index([status])
+  @@index([userId])
+}
+
+model OrderItem {
+  id           BigInt   @id @default(autoincrement())
+  orderId      BigInt
+  dishId       BigInt
+  quantity     Int
+  priceAtOrder Decimal
+  createdAt    DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id])
+  dish  Dish  @relation(fields: [dishId], references: [id])
+
+  @@index([orderId, dishId])
+  @@index([orderId])
+}
+
+model DeliveryAddress {
+  id          BigInt   @id @default(autoincrement())
+  userId      BigInt
+  street      String
+  houseNumber String
+  apartment   String?
+  city        String
+  country     String   @default("Russia")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user   User    @relation(fields: [userId], references: [id])
+  orders Order[]
+
+  @@index([userId])
+  @@index([city, country])
+}
