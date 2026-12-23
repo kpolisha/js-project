@@ -22,6 +22,16 @@
 - фронтенд, сборка: `cd frontend && npm run build`
 - фронтенд, линтер: `cd frontend && npm run lint`
 
+## База данных
+- СУБД: PostgreSQL
+- Имена таблиц: snake_case, во множественном числе (restaurants, orders)
+- Имена столбцов: snake_case, в единственном числе (restaurant_id, created_at)
+- Первичный ключ: bigint generated always as identity
+- У каждой таблицы created_at и updated_at
+- Денежные поля: numeric(10,2), CHECK (price > 0)
+- Внешние ключи: явные REFERENCES с ON DELETE
+- Индексы: на все FK и часто фильтруемые поля
+
 ## Доменные термины
 
 ## Правила работы агента
