@@ -4,10 +4,10 @@
 
 **Из AGENTS.md:**
 - PostgreSQL 17, Prisma 6
-- Имена таблиц: snake_case, во множественном числе (restaurants, orders)
-- Имена столбцов: snake_case, в единственном числе (restaurant_id, created_at)
+- Имена таблиц: PascalCase (Restaurant, User, Dish, Order, OrderItem, DeliveryAddress)
+- Имена столбцов: camelCase (restaurantId, userId, totalPrice, priceAtOrder, createdAt, updatedAt)
 - Первичный ключ: bigint generated always as identity
-- У каждой таблицы created_at и updated_at
+- У каждой таблицы createdAt и updatedAt
 - Денежные поля: numeric(10,2), CHECK (price > 0)
 - Внешние ключи: явные REFERENCES с ON DELETE
 - Индексы: на все FK и часто фильтруемые поля
@@ -19,7 +19,7 @@
 - **AC-01**: Цена блюда фиксируется на момент оформления заказа
 - **AC-02**: Статусы: `ожидает_оплаты`, `оплачен`, `принят`, `доставляется`, `доставлен`, `закрыт`
 - **AC-03**: После удаления курьера история заказов сохраняется (SET NULL или CASCADE)
-- **AC-04**: Заказ с отрицательной ценой невозможен (CHECK total_price > 0)
+- **AC-04**: Заказ с отрицательной ценой невозможен (CHECK totalPrice > 0)
 - **AC-05**: Название ресторана уникально (UNIQUE name)
 - **EC-01**: При изменении цены блюда в заказе остаётся старая цена
 
@@ -29,86 +29,86 @@
 
 | Таблица | Назначение |
 |--------|------------|
-| `restaurants` | Информация о ресторанах (название, адрес, меню) |
-| `users` | Пользователи системы: клиенты и курьеры (role: 'client' \| 'courier') |
-| `dishes` | Блюда меню ресторана (название, цена) |
-| `orders` | Заказы клиентов со статусом доставки |
-| `order_items` | Позиции в заказе (блюдо, количество, цена на момент заказа) |
-| `delivery_addresses` | Адреса доставки для заказов |
+| `Restaurant` | Информация о ресторанах (название, адрес, меню) |
+| `User` | Пользователи системы: клиенты, курьеры и администраторы (role: 'client' \| 'courier' \| 'admin') |
+| `Dish` | Блюда меню ресторана (название, цена) |
+| `Order` | Заказы клиентов со статусом доставки |
+| `OrderItem` | Позиции в заказе (блюдо, количество, цена на момент заказа) |
+| `DeliveryAddress` | Адреса доставки для заказов |
 
 ---
 
 ## 2. Детальное описание таблиц
 
-### `restaurants`
+### Restaurant
 | Поле | Тип | Ограничения | Описание |
 |------|-----|------------|----------|
 | `id` | bigint generated always as identity | PRIMARY KEY | Уникальный идентификатор ресторана |
 | `name` | varchar(255) | NOT NULL, UNIQUE | Название ресторана (AC-05: уникальность) |
 | `address` | text | NOT NULL | Адрес доставки |
 | `phone` | varchar(20) | - | Телефон ресторана |
-| `is_active` | boolean | NOT NULL, DEFAULT true | Активен ли ресторан |
-| `created_at` | timestamptz | NOT NULL, DEFAULT now() | Время создания |
-| `updated_at` | timestamptz | NOT NULL, DEFAULT now() | Время обновления |
+| `isActive` | boolean | NOT NULL, DEFAULT true | Активен ли ресторан |
+| `createdAt` | timestamptz | NOT NULL, DEFAULT now() | Время создания |
+| `updatedAt` | timestamptz | NOT NULL, DEFAULT now() | Время обновления |
 
-### `users`
+### User
 | Поле | Тип | Ограничения | Описание |
 |------|-----|------------|----------|
 | `id` | bigint generated always as identity | PRIMARY KEY | Уникальный идентификатор пользователя |
 | `email` | varchar(255) | NOT NULL, UNIQUE | Email пользователя |
-| `password_hash` | varchar(255) | NOT NULL | Хеш пароля |
+| `passwordHash` | varchar(255) | NOT NULL | Хеш пароля |
 | `role` | enum(client, courier, admin) | NOT NULL | Роль: клиент, курьер или админ|
-| `created_at` | timestamptz | NOT NULL, DEFAULT now() | Время создания |
-| `updated_at` | timestamptz | NOT NULL, DEFAULT now() | Время обновления |
-| `assigned_orders` | Order[] | - | Заказы, назначенные этому курьеру (обратная связь) |
+| `createdAt` | timestamptz | NOT NULL, DEFAULT now() | Время создания |
+| `updatedAt` | timestamptz | NOT NULL, DEFAULT now() | Время обновления |
+| `assignedOrders` | Order[] | - | Заказы, назначенные этому курьеру (обратная связь) |
 
-### `dishes`
+### Dish
 | Поле | Тип | Ограничения | Описание |
 |------|-----|------------|----------|
 | `id` | bigint generated always as identity | PRIMARY KEY | Уникальный идентификатор блюда |
-| `restaurant_id` | bigint | NOT NULL, REFERENCES restaurants(id) ON DELETE CASCADE | Ресторан-владелец блюда |
+| `restaurantId` | bigint | NOT NULL, REFERENCES Restaurant(id) ON DELETE CASCADE | Ресторан-владелец блюда |
 | `name` | varchar(255) | NOT NULL | Название блюда |
 | `description` | text | - | Описание блюда |
 | `price` | numeric(10,2) | NOT NULL, CHECK (price > 0) | Цена блюда |
-| `is_available` | boolean | NOT NULL, DEFAULT true | Доступно ли блюдо |
-| `created_at` | timestamptz | NOT NULL, DEFAULT now() | Время создания |
-| `updated_at` | timestamptz | NOT NULL, DEFAULT now() | Время обновления |
+| `isActive` | boolean | NOT NULL, DEFAULT true | Доступно ли блюдо |
+| `createdAt` | timestamptz | NOT NULL, DEFAULT now() | Время создания |
+| `updatedAt` | timestamptz | NOT NULL, DEFAULT now() | Время обновления |
 
-### `orders`
+### Order
 | Поле | Тип | Ограничения | Описание |
 |------|-----|------------|----------|
 | `id` | bigint generated always as identity | PRIMARY KEY | Уникальный идентификатор заказа |
-| `restaurant_id` | bigint? | REFERENCES restaurants(id) ON DELETE SET NULL | Ресторан заказа (NULL при удалении ресторана, AC-03) |
-| `user_id` | bigint | NOT NULL, REFERENCES users(id) ON DELETE RESTRICT | Клиент-заказчик (AC-03: история заказов сохраняется) |
-| `delivery_address_id` | bigint | NOT NULL, REFERENCES delivery_addresses(id) ON DELETE CASCADE | Адрес доставки |
-| `assigned_courier_id` | bigint? | REFERENCES users(id) ON DELETE SET NULL | Назначенный курьер (NULL если не назначен, AC-03) |
+| `restaurantId` | bigint? | REFERENCES Restaurant(id) ON DELETE SET NULL | Ресторан заказа (NULL при удалении ресторана, AC-03) |
+| `userId` | bigint | NOT NULL, REFERENCES User(id) ON DELETE RESTRICT | Клиент-заказчик (AC-03: история заказов сохраняется) |
+| `deliveryAddressId` | bigint | NOT NULL, REFERENCES DeliveryAddress(id) ON DELETE CASCADE | Адрес доставки |
+| `assignedCourierId` | bigint? | REFERENCES User(id) ON DELETE SET NULL | Назначенный курьер (NULL если не назначен, AC-03) |
 | `status` | enum(awaiting_payment, paid, accepted, delivering, delivered, closed) | NOT NULL, DEFAULT awaiting_payment | Статус заказа (AC-02) |
-| `total_price` | numeric(10,2) | NOT NULL, CHECK (total_price > 0) | Общая сумма заказа (AC-04) |
-| `created_at` | timestamptz | NOT NULL, DEFAULT now() | Время создания заказа |
-| `updated_at` | timestamptz | NOT NULL, DEFAULT now() | Время обновления статуса |
+| `totalPrice` | numeric(10,2) | NOT NULL, CHECK (totalPrice > 0) | Общая сумма заказа (AC-04) |
+| `createdAt` | timestamptz | NOT NULL, DEFAULT now() | Время создания заказа |
+| `updatedAt` | timestamptz | NOT NULL, DEFAULT now() | Время обновления статуса |
 
-### `order_items`
+### OrderItem
 | Поле | Тип | Ограничения | Описание |
 |------|-----|------------|----------|
 | `id` | bigint generated always as identity | PRIMARY KEY | Уникальный идентификатор позиции заказа |
-| `order_id` | bigint | NOT NULL, REFERENCES orders(id) ON DELETE CASCADE | Заказ к которому относится позиция |
-| `dish_id` | bigint | NOT NULL, REFERENCES dishes(id) ON DELETE RESTRICT | Блюдо в позиции заказа |
+| `orderId` | bigint | NOT NULL, REFERENCES Order(id) ON DELETE CASCADE | Заказ к которому относится позиция |
+| `dishId` | bigint | NOT NULL, REFERENCES Dish(id) ON DELETE RESTRICT | Блюдо в позиции заказа |
 | `quantity` | integer | NOT NULL, CHECK (quantity > 0) | Количество блюда |
-| `price_at_order` | numeric(10,2) | NOT NULL, CHECK (price_at_order > 0) | Цена на момент оформления заказа (AC-01, EC-01) |
-| `created_at` | timestamptz | NOT NULL, DEFAULT now() | Время добавления в заказ |
+| `priceAtOrder` | numeric(10,2) | NOT NULL, CHECK (priceAtOrder > 0) | Цена на момент оформления заказа (AC-01, EC-01) |
+| `createdAt` | timestamptz | NOT NULL, DEFAULT now() | Время добавления в заказ |
 
-### `delivery_addresses`
+### DeliveryAddress
 | Поле | Тип | Ограничения | Описание |
 |------|-----|------------|----------|
 | `id` | bigint generated always as identity | PRIMARY KEY | Уникальный идентификатор адреса |
-| `user_id` | bigint | NOT NULL, REFERENCES users(id) ON DELETE CASCADE | Владелец адреса (клиент) |
+| `userId` | bigint | NOT NULL, REFERENCES User(id) ON DELETE CASCADE | Владелец адреса (клиент) |
 | `street` | varchar(255) | NOT NULL | Улица |
-| `house_number` | varchar(50) | NOT NULL | Номер дома |
+| `houseNumber` | varchar(50) | NOT NULL | Номер дома |
 | `apartment` | varchar(50) | - | Квартира (опционально) |
 | `city` | varchar(100) | NOT NULL | Город |
 | `country` | varchar(100) | NOT NULL, DEFAULT 'Russia' | Страна |
-| `created_at` | timestamptz | NOT NULL, DEFAULT now() | Время создания адреса |
-| `updated_at` | timestamptz | NOT NULL, DEFAULT now() | Время обновления адреса |
+| `createdAt` | timestamptz | NOT NULL, DEFAULT now() | Время создания адреса |
+| `updatedAt` | timestamptz | NOT NULL, DEFAULT now() | Время обновления адреса |
 
 ---
 
@@ -116,58 +116,58 @@
 
 | Отношение | FK колонка | Таблица-родитель | ON DELETE | Обоснование |
 |-----------|-----------|------------------|-----------|-------------|
-| `restaurants.id` → `dishes.restaurant_id` | restaurant_id | dishes | CASCADE | При удалении ресторана удаляются все его блюда |
-| `users.id` → `orders.user_id` | user_id | orders | RESTRICT | Заказы клиента не должны удаляться при удалении клиента (AC-03: история сохраняется) |
-| `users.id` → `orders.assigned_courier_id` | assigned_courier_id | orders | SET NULL | При удалении курьера заказы остаются с NULL (AC-03: история сохраняется) |
-| `users.id` → `delivery_addresses.user_id` | user_id | delivery_addresses | CASCADE | При удалении клиента удаляются его адреса |
-| `restaurants.id` → `orders.restaurant_id` | restaurant_id | orders | SET NULL | При удалении ресторана заказы остаются без ресторана (AC-03: история сохраняется) |
-| `orders.id` → `order_items.order_id` | order_id | order_items | CASCADE | При удалении заказа удаляются все позиции |
-| `dishes.id` → `order_items.dish_id` | dish_id | order_items | RESTRICT | Блюдо не должно удаляться, если есть позиции в заказах |
+| `Restaurant.id` → `Dish.restaurantId` | restaurantId | Dish | CASCADE | При удалении ресторана удаляются все его блюда |
+| `User.id` → `Order.userId` | userId | Order | RESTRICT | Заказы клиента не должны удаляться при удалении клиента (AC-03: история сохраняется) |
+| `User.id` → `Order.assignedCourierId` | assignedCourierId | Order | SET NULL | При удалении курьера заказы остаются с NULL (AC-03: история сохраняется) |
+| `User.id` → `DeliveryAddress.userId` | userId | DeliveryAddress | CASCADE | При удалении клиента удаляются его адреса |
+| `Restaurant.id` → `Order.restaurantId` | restaurantId | Order | SET NULL | При удалении ресторана заказы остаются без ресторана (AC-03: история сохраняется) |
+| `Order.id` → `OrderItem.orderId` | orderId | OrderItem | CASCADE | При удалении заказа удаляются все позиции |
+| `Dish.id` → `OrderItem.dishId` | dishId | OrderItem | RESTRICT | Блюдо не должно удаляться, если есть позиции в заказах |
 
 ---
 
 ## 4. Индексы
 
 ### Первичные ключи (автоматически создаются)
-- `restaurants.id`
-- `users.id`
-- `dishes.id`
-- `orders.id`
-- `order_items.id`
-- `delivery_addresses.id`
+- `Restaurant.id`
+- `User.id`
+- `Dish.id`
+- `Order.id`
+- `OrderItem.id`
+- `DeliveryAddress.id`
 
 ### Индексы на внешние ключи (обязательные)
-- `dishes.restaurant_id` — индекс для JOIN с ресторанами
-- `orders.user_id`, `orders.assigned_courier_id` — индексы для фильтрации заказов
-- `order_items.order_id`, `order_items.dish_id` — индексы для JOIN с заказами и блюдами
-- `delivery_addresses.user_id` — индекс для фильтрации адресов по клиенту
+- `Dish.restaurantId` — индекс для JOIN с ресторанами
+- `Order.userId`, `Order.assignedCourierId` — индексы для фильтрации заказов
+- `OrderItem.orderId`, `OrderItem.dishId` — индексы для JOIN с заказами и блюдами
+- `DeliveryAddress.userId` — индекс для фильтрации адресов по клиенту
 
 ### Индексы на часто фильтруемые поля (оптимизация)
-- `restaurants.name` — UNIQUE индекс для AC-05 (уникальность названия)
-- `orders.status` — индекс для фильтрации заказов по статусу (курьер видит заказы со статусом 'delivering')
-- `orders.created_at` — индекс для сортировки заказов по дате
-- `dishes.is_available` — индекс для фильтрации доступных блюд
-- `delivery_addresses.city`, `delivery_addresses.country` — индексы для географической фильтрации
+- `Restaurant.name` — UNIQUE индекс для AC-05 (уникальность названия)
+- `Order.status` — индекс для фильтрации заказов по статусу (курьер видит заказы со статусом 'delivering')
+- `Order.createdAt` — индекс для сортировки заказов по дате
+- `Dish.isActive` — индекс для фильтрации доступных блюд
+- `DeliveryAddress.city`, `DeliveryAddress.country` — индексы для географической фильтрации
 
 ### Индексы составные (для сложных запросов)
-- `orders(restaurant_id, status)` — для фильтрации заказов ресторана по статусу
-- `order_items(order_id, dish_id)` — для получения позиций заказа с блюдами
-- `users(role, email)` — для поиска пользователей по роли и email
+- `Order(restaurantId, status)` — для фильтрации заказов ресторана по статусу
+- `OrderItem(orderId, dishId)` — для получения позиций заказа с блюдами
+- `User(role, email)` — для поиска пользователей по роли и email
 
 ---
 
 ## 5. Ключевые решения
 
-### Фиксация цены в order_items.price_at_order
+### Фиксация цены в OrderItem.priceAtOrder
 - **Проблема**: AC-01 и EC-01 требуют, чтобы цена в заказе была зафиксирована на момент оформления
-- **Решение**: В таблице `order_items` добавляем колонку `price_at_order` (numeric(10,2))
-- **Обоснование**: При изменении цены блюда в таблице `dishes.price` цена в уже оформленных заказах не меняется
-- **Расчёт общей суммы**: `total_price` в таблице `orders` рассчитывается как сумма `(price_at_order × quantity)` для всех позиций заказа, пересчитывается на бэкенде
-- **Важно**: CHECK constraint `CHECK (total_price > 0)` не защищает от пустого order_items — нужно дополнительно проверять, что `order_items` содержит хотя бы одну позицию
+- **Решение**: В таблице `OrderItem` добавляем колонку `priceAtOrder` (numeric(10,2))
+- **Обоснование**: При изменении цены блюда в таблице `Dish.price` цена в уже оформленных заказах не меняется
+- **Расчёт общей суммы**: `totalPrice` в таблице `Order` рассчитывается как сумма `(priceAtOrder × quantity)` для всех позиций заказа, пересчитывается на бэкенде
+- **Важно**: CHECK constraint `CHECK (totalPrice > 0)` не защищает от пустого OrderItem — нужно дополнительно проверять, что `OrderItem` содержит хотя бы одну позицию
 
 ### Статусы заказов (enum)
 - **Проблема**: AC-02 требует строго определённый набор статусов
-- **Решение**: Использовать PostgreSQL enum тип для колонки `status` в таблице `orders`
+- **Решение**: Использовать PostgreSQL enum тип для колонки `status` в таблице `Order`
 - **Допустимые значения**: `'awaiting_payment'`, `'paid'`, `'accepted'`, `'delivering'`, `'delivered'`, `'closed'`
 - **Маппинг на русский**:
   | DB значение | Русский перевод |
@@ -182,21 +182,21 @@
 
 ### Удаление курьера (AC-03)
 - **Проблема**: AC-03 требует, чтобы после удаления курьера история заказов сохранялась
-- **Решение**: ON DELETE SET NULL для FK `assigned_courier_id` в таблице `orders`
+- **Решение**: ON DELETE SET NULL для FK `assignedCourierId` в таблице `Order`
 - **Обоснование**: Заказы остаются привязаны к пользователю, но без назначенного курьера
 
 ### Удаление ресторана
 - **Проблема**: Нужно определить поведение при удалении ресторана
-- **Решение**: ON DELETE SET NULL для FK `restaurant_id` в таблице `orders`
-- **Обоснование**: При удалении ресторана заказы остаются с NULL restaurant_id (AC-03: история сохраняется)
+- **Решение**: ON DELETE SET NULL для FK `restaurantId` в таблице `Order`
+- **Обоснование**: При удалении ресторана заказы остаются с NULL restaurantId (AC-03: история сохраняется)
 
 ### Расчёт общей суммы заказа
-- **Проблема**: AC-04 требует валидации total_price > 0
+- **Проблема**: AC-04 требует валидации totalPrice > 0
 - **Решение**: 
-  - `total_price` в таблице `orders` — вычисляемое поле, пересчитывается на бэкенде
-  - При создании заказа: `SUM(price_at_order × quantity)` по всем позициям
-  - При изменении цены блюда: пересчитывается только `total_price` заказа, цена в позициях не меняется
-- **Важно**: Нужно проверять, что `order_items` содержит хотя бы одну позицию (не пустой заказ)
+  - `totalPrice` в таблице `Order` — вычисляемое поле, пересчитывается на бэкенде
+  - При создании заказа: `SUM(priceAtOrder × quantity)` по всем позициям
+  - При изменении цены блюда: пересчитывается только `totalPrice` заказа, цена в позициях не меняется
+- **Важно**: Нужно проверять, что `OrderItem` содержит хотя бы одну позицию (не пустой заказ)
 - **Обоснование**: Сумма всегда пересчитывается на бэкенде (правило AGENTS.md)
 
 ---
@@ -212,7 +212,6 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 // Enum для статусов заказов
@@ -229,9 +228,10 @@ enum OrderStatus {
 enum UserRole {
   client
   courier
+  admin
 }
 
-// Таблица restaurants
+// Таблица Restaurant
 model Restaurant {
   id             BigInt                       @id @default(autoincrement())
   name           String                       @unique
@@ -247,25 +247,27 @@ model Restaurant {
   @@index([name])                            // Уникальность названия
 }
 
-// Таблица users (клиенты и курьеры)
+// Таблица User (клиенты, курьеры и админы)
 model User {
   id             BigInt                       @id @default(autoincrement())
   email          String                       @unique
   passwordHash   String
-  role           UserRole                     // 'client' или 'courier'
+  role           UserRole                     // 'client' или 'courier' или 'admin'
   createdAt      DateTime                     @default(now())
   updatedAt      DateTime                     @updatedAt
   
   orders         Order[]                      // Заказы клиента/курьера
   addresses      DeliveryAddress[]             // Адреса доставки
+
+  assignedOrders Order[]                       @relation("AssignedOrder")
   
   @@index([role, email])                     // Поиск пользователей по роли и email
 }
 
-// Таблица dishes (блюды)
+// Таблица Dish (блюды)
 model Dish {
   id             BigInt                       @id @default(autoincrement())
-  restaurantId   BigInt                       // FK к restaurants
+  restaurantId   BigInt                       // FK к Restaurant
   name           String
   description    String?
   price          Decimal                      // numeric(10,2)
@@ -277,22 +279,22 @@ model Dish {
   orderItems     OrderItem[]                  // Позиции в заказах
   
   @@unique([restaurantId, name])             // Уникальность названия в ресторане
-  @@index([restaurantId])                    // Индекс на FK
+  @@index([restaurantId])                    // Индекс на FK restaurantId
 }
 
-// Таблица orders (заказы)
+// Таблица Order (заказы)
 model Order {
   id                    BigInt                       @id @default(autoincrement())
-  restaurantId          BigInt?                     // FK к restaurants (SET NULL при удалении ресторана)
-  userId                BigInt                      // FK к users (RESTRICT — нельзя удалить клиента с заказами)
-  deliveryAddressId     BigInt                      // FK к delivery_addresses
-  assignedCourierId     BigInt?                     // FK к users (SET NULL при удалении курьера)
+  restaurantId          BigInt?                     // FK к Restaurant (SET NULL при удалении ресторана)
+  userId                BigInt                      // FK к User (RESTRICT — нельзя удалить клиента с заказами)
+  deliveryAddressId     BigInt                      // FK к DeliveryAddress
+  assignedCourierId     BigInt?                     // FK к User (SET NULL при удалении курьера)
   status                OrderStatus                 @default(awaiting_payment)
   totalPrice            Decimal                    // numeric(10,2)
   createdAt             DateTime                   @default(now())
   updatedAt             DateTime                   @updatedAt
   
-  restaurant            Restaurant                 @relation(fields: [restaurantId], references: [id], onDelete: SetNull)
+  restaurant            Restaurant?                @relation(fields: [restaurantId], references: [id], onDelete: SetNull)
   user                  User                       @relation(fields: [userId], references: [id], onDelete: Restrict)
   deliveryAddress       DeliveryAddress             @relation(fields: [deliveryAddressId], references: [id])
   assignedCourier       User?                      @relation("AssignedOrder", fields: [assignedCourierId], references: [id], onDelete: SetNull)
@@ -300,14 +302,14 @@ model Order {
   
   @@index([restaurantId, status])             // Фильтрация заказов ресторана по статусу
   @@index([status])                           // Фильтрация по статусу (для курьера)
-  @@index([userId])                           // Индекс на FK user_id
+  @@index([userId])                           // Индекс на userId
 }
 
-// Таблица order_items (позиции заказов)
+// Таблица OrderItem (позиции заказов)
 model OrderItem {
   id              BigInt                       @id @default(autoincrement())
-  orderId         BigInt                       // FK к orders (CASCADE)
-  dishId          BigInt                       // FK к dishes (RESTRICT)
+  orderId         BigInt                       // FK к Order (CASCADE)
+  dishId          BigInt                       // FK к Dish (RESTRICT)
   quantity        Int                          // integer > 0
   priceAtOrder    Decimal                      // numeric(10,2) — цена на момент заказа
   createdAt       DateTime                     @default(now())
@@ -316,13 +318,13 @@ model OrderItem {
   dish            Dish                         @relation(fields: [dishId], references: [id])
   
   @@index([orderId, dishId])                  // Получение позиций заказа
-  @@index([orderId])                          // Индекс на FK order_id
+  @@index([orderId])                          // Индекс на orderId
 }
 
-// Таблица delivery_addresses (адреса доставки)
+// Таблица DeliveryAddress (адреса доставки)
 model DeliveryAddress {
   id              BigInt                       @id @default(autoincrement())
-  userId          BigInt                       // FK к users (CASCADE)
+  userId          BigInt                       // FK к User (CASCADE)
   street          String
   houseNumber     String
   apartment       String?
@@ -334,7 +336,7 @@ model DeliveryAddress {
   user            User                         @relation(fields: [userId], references: [id])
   orders          Order[]                      // Заказы с этим адресом
   
-  @@index([userId])                           // Индекс на FK user_id
+  @@index([userId])                           // Индекс на userId
   @@index([city, country])                    // Фильтрация по городу и стране
 }
 
@@ -352,7 +354,7 @@ model DeliveryAddress {
 
 ### Миграция 2: Добавление составных индексов
 - Добавить индексы на часто фильтруемые поля (status, city, country и т.д.)
-- Добавить UNIQUE constraint на колонку `name` в таблице `restaurants`
+- Добавить UNIQUE constraint на колонку `name` в таблице `Restaurant`
 
 ---
 
@@ -365,10 +367,6 @@ model DeliveryAddress {
     'awaiting_payment', 'paid', 'accepted', 
     'delivering', 'delivered', 'closed'
   ];
-  - **AdminGuard**: Проверка роли пользователя (`role === 'admin'`) для операций создания/редактирования ресторанов и блюд.
-  - Применяется к эндпоинтам:
-    - `POST /restaurants`, `PUT /restaurants/:id`, `DELETE /restaurants/:id`
-    - `POST /dishes`, `PUT /dishes/:id`, `DELETE /dishes/:id`
   
   // Маппинг для валидации:
   const STATUS_MAP: Record<string, OrderStatus> = {
@@ -381,15 +379,21 @@ model DeliveryAddress {
   };
   ```
 
-- **OrderTotalPriceValidator**: Проверка total_price > 0 (AC-04)
+- **AdminGuard**: Проверка роли пользователя (`role === 'admin'`) для операций создания/редактирования ресторанов и блюд.
+  - Применяется к эндпоинтам:
+    - `POST /restaurants`, `PUT /restaurants/:id`, `DELETE /restaurants/:id`
+    - `POST /dishes`, `PUT /dishes/:id`, `DELETE /dishes/:id`
+  
+
+- **OrderTotalPriceValidator**: Проверка totalPrice > 0 (AC-04)
 - **RestaurantNameUniqueValidator**: Проверка уникальности названия ресторана (AC-05)
-- **OrderItemsNotEmptyValidator**: Проверка, что order_items содержит хотя бы одну позицию
+- **OrderItemsNotEmptyValidator**: Проверка, что OrderItem содержит хотя бы одну позицию
 
 ### Services
 - **OrderService**: 
-  - При создании заказа: пересчитать total_price из order_items
+  - При создании заказа: пересчитать totalPrice из OrderItem
   - Проверить доступность блюд перед добавлением в заказ (US-01)
-  - Проверка, что order_items не пустой
+  - Проверка, что OrderItem не пустой
   
 - **CourierService**: 
   - При назначении курьера: проверить статус заказа (только 'delivering')
@@ -404,31 +408,31 @@ model DeliveryAddress {
 ## 9. Тесты
 
 ### Юнит-тесты (backend)
-- **OrderService.createOrder**: проверка пересчёта total_price, валидация цены
+- **OrderService.createOrder**: проверка пересчёта totalPrice, валидация цены
 - **OrderService.updateStatus**: проверка допустимых переходов статусов (AC-02)
 - **RestaurantService.create**: проверка уникальности названия (AC-05)
 
 ### Интеграционные тесты
 - **US-01**: Клиент оформляет заказ с несколькими блюдами
-- **US-02**: Проверка расчёта total_price при изменении цены блюда (EC-01)
+- **US-02**: Проверка расчёта totalPrice при изменении цены блюда (EC-01)
 - **US-03**: Курьер принимает заказ, статус меняется на 'delivering'
 - **AC-02**: Попытка установить недопустимый статус — отклоняется
 - **AC-03**: Удаление курьера, проверка что заказы остаются в истории
-- **AC-04**: Попытка создать заказ с пустым order_items — отклоняется
+- **AC-04**: Попытка создать заказ с пустым OrderItem — отклоняется
 
 ---
 
 ## 10. Риски и ограничения
 
 ### Риски
-- **Конкурентные обновления**: одновременное изменение цены блюда может привести к несогласованности total_price
+- **Конкурентные обновления**: одновременное изменение цены блюда может привести к несогласованности totalPrice
   - **Митигация**: использовать транзакции, оптимистичные блокировки
 - **Удаление курьера**: может привести к зависшим заказам со статусом 'delivering' без курьера
   - **Митигация**: триггер или job для переназначения заказа
 
 ### Ограничения
-- **Производительность**: при большом количестве order_items расчёт total_price может быть дорогим
-  - **Митигация**: материализованная вычисляемая колонка total_price с периодической синхронизацией
+- **Производительность**: при большом количестве OrderItem расчёт totalPrice может быть дорогим
+  - **Митигация**: материализованная вычисляемая колонка totalPrice с периодической синхронизацией
 - **Географическая фильтрация**: индексы на city/country могут быть неэффективны
   - **Митигация**: использовать геопространственные индексы (pg_geometry)
 
@@ -445,10 +449,11 @@ model DeliveryAddress {
 | `delivered` | доставлен |
 | `closed` | закрыт |
 
-### Функции маппинга (TypeScript)
+### Функции маппинга статусов (TypeScript)
+
 ```typescript
 // Из русского в DB значение
-export function mapStatusToDb(russian: string): OrderStatus {
+export function statusToDbValue(russian: string): OrderStatus | null {
   const map: Record<string, OrderStatus> = {
     'ожидает_оплаты': 'awaiting_payment',
     'оплачен': 'paid',
@@ -461,7 +466,7 @@ export function mapStatusToDb(russian: string): OrderStatus {
 }
 
 // Из DB значения в русский
-export function mapStatusToRu(db: OrderStatus): string {
+export function dbValueToStatus(db: OrderStatus): string {
   const map: Record<OrderStatus, string> = {
     'awaiting_payment': 'ожидает_оплаты',
     'paid': 'оплачен',
