@@ -57,7 +57,7 @@
 | `id` | bigint generated always as identity | PRIMARY KEY | Уникальный идентификатор пользователя |
 | `email` | varchar(255) | NOT NULL, UNIQUE | Email пользователя |
 | `password_hash` | varchar(255) | NOT NULL | Хеш пароля |
-| `role` | enum(client, courier) | NOT NULL | Роль: клиент или курьер |
+| `role` | enum(client, courier, admin) | NOT NULL | Роль: клиент, курьер или админ|
 | `created_at` | timestamptz | NOT NULL, DEFAULT now() | Время создания |
 | `updated_at` | timestamptz | NOT NULL, DEFAULT now() | Время обновления |
 | `assigned_orders` | Order[] | - | Заказы, назначенные этому курьеру (обратная связь) |
@@ -365,6 +365,10 @@ model DeliveryAddress {
     'awaiting_payment', 'paid', 'accepted', 
     'delivering', 'delivered', 'closed'
   ];
+  - **AdminGuard**: Проверка роли пользователя (`role === 'admin'`) для операций создания/редактирования ресторанов и блюд.
+  - Применяется к эндпоинтам:
+    - `POST /restaurants`, `PUT /restaurants/:id`, `DELETE /restaurants/:id`
+    - `POST /dishes`, `PUT /dishes/:id`, `DELETE /dishes/:id`
   
   // Маппинг для валидации:
   const STATUS_MAP: Record<string, OrderStatus> = {
@@ -389,10 +393,12 @@ model DeliveryAddress {
   
 - **CourierService**: 
   - При назначении курьера: проверить статус заказа (только 'delivering')
-  
-- **RestaurantService**: 
-  - При создании ресторана: проверить уникальность названия (AC-05)
 
+- **RestaurantService**:
+  - При создании ресторана: проверить уникальность названия (AC-05), проверить роль администратора
+  
+- **DishService**:
+  - При создании блюда: проверить, что ресторан существует и активен, проверить роль администратора
 ---
 
 ## 9. Тесты
