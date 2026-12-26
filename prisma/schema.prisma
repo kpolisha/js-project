@@ -32,6 +32,7 @@ model Restaurant {
 
   dishes Dish[]
   orders Order[]
+  reviews Review[]
 
   @@index([name])
 }
@@ -47,6 +48,7 @@ model User {
   orders         Order[]
   assignedOrders Order[]         @relation("AssignedOrder")
   addresses      DeliveryAddress[]
+  reviews        Review[]
 
   @@index([role, email])
 }
@@ -57,6 +59,7 @@ model Dish {
   name         String
   description  String?
   price        Decimal
+  stock        Int      @default(0)
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -84,6 +87,7 @@ model Order {
   deliveryAddress DeliveryAddress @relation(fields: [deliveryAddressId], references: [id])
   assignedCourier User?           @relation("AssignedOrder", fields: [assignedCourierId], references: [id], onDelete: SetNull)
   orderItems      OrderItem[]
+  reviews         Review[]
 
   @@index([restaurantId, status])
   @@index([status])
@@ -110,6 +114,8 @@ model DeliveryAddress {
   userId      BigInt
   street      String
   houseNumber String
+  entrance    String?
+  floor       String?
   apartment   String?
   city        String
   country     String   @default("Russia")
@@ -121,4 +127,21 @@ model DeliveryAddress {
 
   @@index([userId])
   @@index([city, country])
+}
+
+model Review {
+  id           BigInt   @id @default(autoincrement())
+  userId       BigInt
+  restaurantId BigInt
+  orderId      BigInt   @unique
+  rating       Int
+  comment      String?
+  createdAt    DateTime @default(now())
+
+  user       User       @relation(fields: [userId], references: [id])
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+  order      Order      @relation(fields: [orderId], references: [id])
+
+  @@index([restaurantId])
+  @@index([userId])
 }
