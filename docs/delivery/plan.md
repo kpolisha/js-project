@@ -7,7 +7,7 @@
 - Имена таблиц: PascalCase (Restaurant, User, Dish, Order, OrderItem, DeliveryAddress)
 - Имена столбцов: camelCase (restaurantId, userId, totalPrice, priceAtOrder, createdAt, updatedAt)
 - Первичный ключ: bigint generated always as identity
-- У каждой таблицы createdAt и updatedAt
+- У каждой таблицы createdAt и updatedAt (кроме Review)
 - Денежные поля: numeric(10,2), CHECK (price > 0)
 - Внешние ключи: явные REFERENCES с ON DELETE
 - Индексы: на все FK и часто фильтруемые поля
@@ -35,6 +35,7 @@
 | `Order` | Заказы клиентов со статусом доставки |
 | `OrderItem` | Позиции в заказе (блюдо, количество, цена на момент заказа) |
 | `DeliveryAddress` | Адреса доставки для заказов |
+| `Review` | Отзывы клиентов о ресторанах (обязательная привязка к заказу) |
 
 ---
 
@@ -50,6 +51,8 @@
 | `isActive` | boolean | NOT NULL, DEFAULT true | Активен ли ресторан |
 | `createdAt` | timestamptz | NOT NULL, DEFAULT now() | Время создания |
 | `updatedAt` | timestamptz | NOT NULL, DEFAULT now() | Время обновления |
+| `ratingAvg` | numeric(10,2) | NOT NULL, DEFAULT 0 | Средний рейтинг ресторана |
+| `ratingCount` | integer | NOT NULL, DEFAULT 0 | Количество отзывов о ресторане |
 
 ### User
 | Поле | Тип | Ограничения | Описание |
@@ -70,6 +73,7 @@
 | `name` | varchar(255) | NOT NULL | Название блюда |
 | `description` | text | - | Описание блюда |
 | `price` | numeric(10,2) | NOT NULL, CHECK (price > 0) | Цена блюда |
+| `stock` | integer | NOT NULL, DEFAULT 0, CHECK (stock >= 0) | Количество доступных порций блюда |
 | `isActive` | boolean | NOT NULL, DEFAULT true | Доступно ли блюдо |
 | `createdAt` | timestamptz | NOT NULL, DEFAULT now() | Время создания |
 | `updatedAt` | timestamptz | NOT NULL, DEFAULT now() | Время обновления |
@@ -104,11 +108,24 @@
 | `userId` | bigint | NOT NULL, REFERENCES User(id) ON DELETE CASCADE | Владелец адреса (клиент) |
 | `street` | varchar(255) | NOT NULL | Улица |
 | `houseNumber` | varchar(50) | NOT NULL | Номер дома |
-| `apartment` | varchar(50) | - | Квартира (опционально) |
+| `entrance` | text? | - | Вход (опционально) |
+| `floor` | text? | - | Этаж (опционально) |
+| `apartment` | varchar(50)? | - | Квартира (опционально) |
 | `city` | varchar(100) | NOT NULL | Город |
 | `country` | varchar(100) | NOT NULL, DEFAULT 'Russia' | Страна |
 | `createdAt` | timestamptz | NOT NULL, DEFAULT now() | Время создания адреса |
 | `updatedAt` | timestamptz | NOT NULL, DEFAULT now() | Время обновления адреса |
+
+### Review
+| Поле | Тип | Ограничения | Описание |
+|------|-----|------------|----------|
+| `id` | bigint generated always as identity | PRIMARY KEY | Уникальный идентификатор отзыва |
+| `userId` | bigint | NOT NULL, REFERENCES User(id) ON DELETE CASCADE | Автор отзыва (клиент) |
+| `restaurantId` | bigint | NOT NULL, REFERENCES Restaurant(id) ON DELETE CASCADE | Ресторан, о котором отзыв |
+| `orderId` | bigint | NOT NULL, REFERENCES Order(id) ON DELETE CASCADE, UNIQUE | Заказ, к которому относится отзыв (обязательная привязка) |
+| `rating` | integer | NOT NULL, CHECK (rating >= 1 AND rating <= 5) | Рейтинг от 1 до 5 |
+| `comment` | text? | - | Комментарий к отзыву (опционально) |
+| `createdAt` | timestamptz | NOT NULL, DEFAULT now() | Время создания отзыва |
 
 ---
 
@@ -123,6 +140,9 @@
 | `Restaurant.id` → `Order.restaurantId` | restaurantId | Order | SET NULL | При удалении ресторана заказы остаются без ресторана (AC-03: история сохраняется) |
 | `Order.id` → `OrderItem.orderId` | orderId | OrderItem | CASCADE | При удалении заказа удаляются все позиции |
 | `Dish.id` → `OrderItem.dishId` | dishId | OrderItem | RESTRICT | Блюдо не должно удаляться, если есть позиции в заказах |
+| `User.id` → `Review.userId` | userId | Review | CASCADE | При удалении пользователя удаляются его отзывы |
+| `Restaurant.id` → `Review.restaurantId` | restaurantId | Review | CASCADE | При удалении ресторана удаляются все отзывы о нём |
+| `Order.id` → `Review.orderId` | orderId | Review | CASCADE, UNIQUE | При удалении заказа удаляется связанный отзыв (один к одному) |
 
 ---
 
@@ -135,24 +155,30 @@
 - `Order.id`
 - `OrderItem.id`
 - `DeliveryAddress.id`
+- `Review.id`
 
 ### Индексы на внешние ключи (обязательные)
 - `Dish.restaurantId` — индекс для JOIN с ресторанами
 - `Order.userId`, `Order.assignedCourierId` — индексы для фильтрации заказов
 - `OrderItem.orderId`, `OrderItem.dishId` — индексы для JOIN с заказами и блюдами
 - `DeliveryAddress.userId` — индекс для фильтрации адресов по клиенту
+- `Review.userId`, `Review.restaurantId` — индексы для фильтрации отзывов
+- `Review.orderId` — уникальный индекс для связи отзыва с заказом
 
 ### Индексы на часто фильтруемые поля (оптимизация)
 - `Restaurant.name` — UNIQUE индекс для AC-05 (уникальность названия)
 - `Order.status` — индекс для фильтрации заказов по статусу (курьер видит заказы со статусом 'delivering')
 - `Order.createdAt` — индекс для сортировки заказов по дате
-- `Dish.isActive` — индекс для фильтрации доступных блюд
+- `Dish.isActive`, `Dish.stock` — индексы для фильтрации доступных блюд
 - `DeliveryAddress.city`, `DeliveryAddress.country` — индексы для географической фильтрации
+- `Review.rating`, `Review.createdAt` — индексы для сортировки отзывов
 
 ### Индексы составные (для сложных запросов)
 - `Order(restaurantId, status)` — для фильтрации заказов ресторана по статусу
 - `OrderItem(orderId, dishId)` — для получения позиций заказа с блюдами
 - `User(role, email)` — для поиска пользователей по роли и email
+- `Review(restaurantId, rating)` — для сортировки отзывов ресторана по рейтингу
+- `Review(userId, createdAt)` — для истории отзывов пользователя
 
 ---
 
@@ -164,6 +190,29 @@
 - **Обоснование**: При изменении цены блюда в таблице `Dish.price` цена в уже оформленных заказах не меняется
 - **Расчёт общей суммы**: `totalPrice` в таблице `Order` рассчитывается как сумма `(priceAtOrder × quantity)` для всех позиций заказа, пересчитывается на бэкенде
 - **Важно**: CHECK constraint `CHECK (totalPrice > 0)` не защищает от пустого OrderItem — нужно дополнительно проверять, что `OrderItem` содержит хотя бы одну позицию
+
+### Управление запасом (stock)
+- **Проблема**: Блюда имеют ограниченное количество, нужно отслеживать доступность
+- **Решение**: В таблице `Dish` добавляем колонку `stock` (integer, DEFAULT 0)
+- **Обоснование**: 
+  - `stock = 0` означает, что блюдо недоступно для заказа
+  - При добавлении блюда в заказ проверяется `stock >= quantity`
+  - После заказа `stock` уменьшается на количество проданных порций
+- **Важно**: 
+  - `stock` не влияет на цену блюда в уже оформленных заказах
+  - При изменении цены блюда пересчитывается только `totalPrice` в заказах, а не цена в позициях
+  - CHECK constraint `CHECK (stock >= 0)` гарантирует неотрицательное значение
+
+### Система отзывов (Review)
+- **Проблема**: Нужно собирать отзывы клиентов о ресторанах и заказах
+- **Решение**: Таблица `Review` с обязательной привязкой к заказу через `orderId`:
+  - Каждый отзыв связан с конкретным заказом (FK к Order)
+  - `orderId` — обязательное поле, UNIQUE constraint
+- **Обоснование**: 
+  - Отзыв всегда привязан к конкретному заказу (не к ресторану в целом)
+  - UNIQUE constraint на `orderId` гарантирует, что один заказ имеет только один отзыв
+- **Рейтинг**: integer от 1 до 5 с CHECK constraint `CHECK (rating >= 1 AND rating <= 5)`
+- **Комментарий**: опциональный текст отзыва (text?)
 
 ### Статусы заказов (enum)
 - **Проблема**: AC-02 требует строго определённый набор статусов
@@ -198,6 +247,15 @@
   - При изменении цены блюда: пересчитывается только `totalPrice` заказа, цена в позициях не меняется
 - **Важно**: Нужно проверять, что `OrderItem` содержит хотя бы одну позицию (не пустой заказ)
 - **Обоснование**: Сумма всегда пересчитывается на бэкенде (правило AGENTS.md)
+
+### Денормализация рейтинга ресторана
+- **Проблема**: Нужно быстро показывать средний рейтинг и количество отзывов в карточке ресторана
+- **Решение**: Поля `ratingAvg` (numeric(10,2), DEFAULT 0) и `ratingCount` (integer, DEFAULT 0) в таблице `Restaurant`
+- **Обоснование**: 
+  - `ratingCount` — количество отзывов, связанных с рестораном через `restaurantId`
+  - `ratingAvg` — средний рейтинг из всех отзывов о ресторане
+  - Поля обновляются на бэкенде при создании/удалении отзыва (в транзакции через `aggregate`)
+- **Важно**: Это не «вычисляемое поле» на уровне БД — Prisma не поддерживает автоматические вычисляемые поля. Обновление выполняет `ReviewService` в той же транзакции, что и создание отзыва
 
 ---
 
@@ -240,10 +298,13 @@ model Restaurant {
   isActive       Boolean                      @default(true)
   createdAt      DateTime                     @default(now())
   updatedAt      DateTime                     @updatedAt
-  
+  ratingAvg      Decimal                      @default(0)
+  ratingCount    Int                          @default(0)
+
   dishes         Dish[]                       // Блюда ресторана
   orders         Order[]                      // Заказы в ресторане
-  
+  reviews        Review[]                     // Отзывы о ресторане
+
   @@index([name])                            // Уникальность названия
 }
 
@@ -255,12 +316,13 @@ model User {
   role           UserRole                     // 'client' или 'courier' или 'admin'
   createdAt      DateTime                     @default(now())
   updatedAt      DateTime                     @updatedAt
-  
+
   orders         Order[]                      // Заказы клиента/курьера
   addresses      DeliveryAddress[]             // Адреса доставки
+  reviews        Review[]                     // Отзывы пользователя
 
   assignedOrders Order[]                       @relation("AssignedOrder")
-  
+
   @@index([role, email])                     // Поиск пользователей по роли и email
 }
 
@@ -271,13 +333,14 @@ model Dish {
   name           String
   description    String?
   price          Decimal                      // numeric(10,2)
+  stock          Int                          @default(0) // Количество доступных порций
   isActive       Boolean                      @default(true)
   createdAt      DateTime                     @default(now())
   updatedAt      DateTime                     @updatedAt
-  
+
   restaurant     Restaurant                   @relation(fields: [restaurantId], references: [id])
   orderItems     OrderItem[]                  // Позиции в заказах
-  
+
   @@unique([restaurantId, name])             // Уникальность названия в ресторане
   @@index([restaurantId])                    // Индекс на FK restaurantId
 }
@@ -293,13 +356,14 @@ model Order {
   totalPrice            Decimal                    // numeric(10,2)
   createdAt             DateTime                   @default(now())
   updatedAt             DateTime                   @updatedAt
-  
+
   restaurant            Restaurant?                @relation(fields: [restaurantId], references: [id], onDelete: SetNull)
   user                  User                       @relation(fields: [userId], references: [id], onDelete: Restrict)
   deliveryAddress       DeliveryAddress             @relation(fields: [deliveryAddressId], references: [id])
   assignedCourier       User?                      @relation("AssignedOrder", fields: [assignedCourierId], references: [id], onDelete: SetNull)
   orderItems            OrderItem[]                 // Позиции заказа
-  
+  reviews               Review[]                    // Отзывы о заказе
+
   @@index([restaurantId, status])             // Фильтрация заказов ресторана по статусу
   @@index([status])                           // Фильтрация по статусу (для курьера)
   @@index([userId])                           // Индекс на userId
@@ -313,10 +377,10 @@ model OrderItem {
   quantity        Int                          // integer > 0
   priceAtOrder    Decimal                      // numeric(10,2) — цена на момент заказа
   createdAt       DateTime                     @default(now())
-  
+
   order           Order                        @relation(fields: [orderId], references: [id])
   dish            Dish                         @relation(fields: [dishId], references: [id])
-  
+
   @@index([orderId, dishId])                  // Получение позиций заказа
   @@index([orderId])                          // Индекс на orderId
 }
@@ -327,47 +391,76 @@ model DeliveryAddress {
   userId          BigInt                       // FK к User (CASCADE)
   street          String
   houseNumber     String
-  apartment       String?
+  entrance        String?                      // Вход (опционально) — TEXT в схеме
+  floor           String?                      // Этаж (опционально) — TEXT в схеме
+  apartment       String?                      // Квартира (опционально)
   city            String
   country         String                       @default("Russia")
   createdAt       DateTime                     @default(now())
   updatedAt       DateTime                     @updatedAt
-  
+
   user            User                         @relation(fields: [userId], references: [id])
   orders          Order[]                      // Заказы с этим адресом
-  
+
   @@index([userId])                           // Индекс на userId
   @@index([city, country])                    // Фильтрация по городу и стране
 }
 
+// Таблица Review (отзывы)
+model Review {
+  id           BigInt   @id @default(autoincrement())
+  userId       BigInt   // FK к User (CASCADE)
+  restaurantId BigInt   // FK к Restaurant (CASCADE)
+  orderId      BigInt   // FK к Order (UNIQUE, CASCADE) — обязательная привязка
+  rating       Int      // integer 1-5, CHECK constraint
+  comment      String?  // Комментарий (опционально) — TEXT в схеме
+  createdAt    DateTime @default(now())
+
+  user       User       @relation(fields: [userId], references: [id])
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+  order      Order      @relation(fields: [orderId], references: [id])
+
+  @@index([restaurantId])                     // Индекс для фильтрации отзывов ресторана
+  @@index([userId])                           // Индекс для истории отзывов пользователя
+  @@unique([orderId])                         // Один отзыв на один заказ
+}
+
 // Индексы на внешние ключи (автоматически создаются Prisma)
-```
+````
 
 ---
 
 ## 7. Миграции
 
 ### Миграция 1: Создание базовой схемы
+
 - Создать все таблицы с первичными ключами и ограничениями
 - Создать enum типы `OrderStatus` и `UserRole`
 - Создать индексы на внешние ключи
 
 ### Миграция 2: Добавление составных индексов
+
 - Добавить индексы на часто фильтруемые поля (status, city, country и т.д.)
 - Добавить UNIQUE constraint на колонку `name` в таблице `Restaurant`
+
+### Миграция 3: Добавление полей ratingAvg и ratingCount в Restaurant
+
+- Добавить `ratingAvg` (numeric(10,2), DEFAULT 0) и `ratingCount` (integer, DEFAULT 0) в таблицу `Restaurant`
 
 ---
 
 ## 8. Валидация на уровне приложения (NestJS)
 
 ### Guards/Validators
-- **OrderStatusGuard**: Проверка допустимого статуса при изменении (AC-02)
+
+- __OrderStatusGuard__: Проверка допустимого статуса при изменении (AC-02)
+
   ```typescript
   const ALLOWED_STATUSES: OrderStatus[] = [
     'awaiting_payment', 'paid', 'accepted', 
     'delivering', 'delivered', 'closed'
   ];
-  
+
   // Маппинг для валидации:
   const STATUS_MAP: Record<string, OrderStatus> = {
     'ожидает_оплаты': 'awaiting_payment',
@@ -379,75 +472,100 @@ model DeliveryAddress {
   };
   ```
 
-- **AdminGuard**: Проверка роли пользователя (`role === 'admin'`) для операций создания/редактирования ресторанов и блюд.
+- __AdminGuard__: Проверка роли пользователя (`role === 'admin'`) для операций создания/редактирования ресторанов и блюд.
+
   - Применяется к эндпоинтам:
+
     - `POST /restaurants`, `PUT /restaurants/:id`, `DELETE /restaurants/:id`
     - `POST /dishes`, `PUT /dishes/:id`, `DELETE /dishes/:id`
-  
 
-- **OrderTotalPriceValidator**: Проверка totalPrice > 0 (AC-04)
-- **RestaurantNameUniqueValidator**: Проверка уникальности названия ресторана (AC-05)
-- **OrderItemsNotEmptyValidator**: Проверка, что OrderItem содержит хотя бы одну позицию
+- __OrderTotalPriceValidator__: Проверка totalPrice > 0 (AC-04)
+
+- __RestaurantNameUniqueValidator__: Проверка уникальности названия ресторана (AC-05)
+
+- __OrderItemsNotEmptyValidator__: Проверка, что OrderItem содержит хотя бы одну позицию
 
 ### Services
-- **OrderService**: 
+
+- __OrderService__:
+
   - При создании заказа: пересчитать totalPrice из OrderItem
-  - Проверить доступность блюд перед добавлением в заказ (US-01)
+  - Проверить доступность блюд перед добавлением в заказ (US-01) — `stock >= quantity`
   - Проверка, что OrderItem не пустой
-  
-- **CourierService**: 
+
+- __CourierService__:
+
   - При назначении курьера: проверить статус заказа (только 'delivering')
 
-- **RestaurantService**:
+- __RestaurantService__:
+
   - При создании ресторана: проверить уникальность названия (AC-05), проверить роль администратора
-  
-- **DishService**:
+
+- __DishService__:
+
   - При создании блюда: проверить, что ресторан существует и активен, проверить роль администратора
+  - При обновлении stock: проверять, что новое значение >= 0
+
+- __ReviewService__:
+
+  - При создании отзыва: проверить, что пользователь существует и заказ существует (orderId обязателен)
+  - Проверка рейтинга (1-5) с CHECK constraint
+  - Привязка отзыва к заказу через orderId
+  - Пересчёт `ratingAvg` и `ratingCount` в `Restaurant` в той же транзакции (через `aggregate`)
+
 ---
 
 ## 9. Тесты
 
 ### Юнит-тесты (backend)
-- **OrderService.createOrder**: проверка пересчёта totalPrice, валидация цены
-- **OrderService.updateStatus**: проверка допустимых переходов статусов (AC-02)
-- **RestaurantService.create**: проверка уникальности названия (AC-05)
+
+- __OrderService.createOrder__: проверка пересчёта totalPrice, валидация цены
+- __OrderService.updateStatus__: проверка допустимых переходов статусов (AC-02)
+- __RestaurantService.create__: проверка уникальности названия (AC-05)
+- __DishService.updateStock__: проверка валидации stock (>= 0)
 
 ### Интеграционные тесты
-- **US-01**: Клиент оформляет заказ с несколькими блюдами
-- **US-02**: Проверка расчёта totalPrice при изменении цены блюда (EC-01)
-- **US-03**: Курьер принимает заказ, статус меняется на 'delivering'
-- **AC-02**: Попытка установить недопустимый статус — отклоняется
-- **AC-03**: Удаление курьера, проверка что заказы остаются в истории
-- **AC-04**: Попытка создать заказ с пустым OrderItem — отклоняется
+
+- __US-01__: Клиент оформляет заказ с несколькими блюдами
+- __US-02__: Проверка расчёта totalPrice при изменении цены блюда (EC-01)
+- __US-03__: Курьер принимает заказ, статус меняется на 'delivering'
+- __AC-02__: Попытка установить недопустимый статус — отклоняется
+- __AC-03__: Удаление курьера, проверка что заказы остаются в истории
+- __AC-04__: Попытка создать заказ с пустым OrderItem — отклоняется
+- __Stock validation__: проверка, что нельзя заказать больше доступного stock
+- __Review creation__: проверка обязательной привязки к заказу (orderId не может быть NULL)
+- __Review rating validation__: проверка диапазона 1-5
 
 ---
 
 ## 10. Риски и ограничения
 
 ### Риски
-- **Конкурентные обновления**: одновременное изменение цены блюда может привести к несогласованности totalPrice
-  - **Митигация**: использовать транзакции, оптимистичные блокировки
-- **Удаление курьера**: может привести к зависшим заказам со статусом 'delivering' без курьера
-  - **Митигация**: триггер или job для переназначения заказа
+
+- __Конкурентные обновления__: одновременное изменение цены блюда может привести к несогласованности totalPrice
+  - __Митигация__: использовать транзакции, оптимистичные блокировки
+- __Удаление курьера__: может привести к зависшим заказам со статусом 'delivering' без курьера
+  - __Митигация__: триггер или job для переназначения заказа
 
 ### Ограничения
-- **Производительность**: при большом количестве OrderItem расчёт totalPrice может быть дорогим
-  - **Митигация**: материализованная вычисляемая колонка totalPrice с периодической синхронизацией
-- **Географическая фильтрация**: индексы на city/country могут быть неэффективны
-  - **Митигация**: использовать геопространственные индексы (pg_geometry)
+
+- __Производительность__: при большом количестве OrderItem расчёт totalPrice может быть дорогим
+  - __Митигация__: материализованная вычисляемая колонка totalPrice с периодической синхронизацией
+- __Географическая фильтрация__: индексы на city/country могут быть неэффективны
+  - __Митигация__: использовать геопространственные индексы (pg_geometry)
 
 ---
 
 ## 11. Маппинг статусов (для фронтенда)
 
 | DB значение | Русский перевод |
-|-------------|-----------------|
-| `awaiting_payment` | ожидает_оплаты |
-| `paid` | оплачен |
-| `accepted` | принят |
-| `delivering` | доставляется |
-| `delivered` | доставлен |
-| `closed` | закрыт |
+|---|---|
+| `awaiting_payment`	| ожидает_оплаты |
+| `paid`	| оплачен |
+| `accepted`	| принят |
+| `delivering`	| доставляется |
+| `delivered`	| доставлен |
+| `closed`	| закрыт |
 
 ### Функции маппинга статусов (TypeScript)
 
