@@ -1,5 +1,6 @@
 generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
 }
 
 datasource db {
@@ -75,6 +76,7 @@ model Dish {
 
 model Order {
   id                BigInt      @id @default(autoincrement())
+  orderNumber       String      @unique
   restaurantId      BigInt?
   userId            BigInt
   deliveryAddressId BigInt
@@ -129,6 +131,7 @@ model DeliveryAddress {
 
   @@index([userId])
   @@index([city, country])
+  @@unique([userId, street, houseNumber])
 }
 
 model Review {
