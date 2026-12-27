@@ -33,7 +33,7 @@ h1 { font-size: 34px; letter-spacing: -.025em; line-height: 1.25 }
 .filter { gap: 6px; padding: 8px 13px; font-size: 13px; font-weight: 600; border: 1px solid var(--line); background: white; border-radius: 22px }
 .filter svg { color: #694c36; font-size: 16px }
 .filter[aria-pressed=true] { border-color: #eca96b; background: var(--tint) }
-#menu { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px }
+#menu, .admin-menu { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px }
 .card, dialog { background: white; border: 1px solid var(--line); border-radius: 15px }
 .card { overflow: hidden }
 .card img { display: block; width: 100%; height: 100px; object-fit: cover }
@@ -60,13 +60,13 @@ h2 { padding-right: 28px; margin-bottom: 16px }
 dialog p + button { margin-top: 16px }
 .sr { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden }
 @media(max-width: 760px) {
-  #menu { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  #menu, .admin-menu { grid-template-columns: repeat(2,minmax(0,1fr)) }
 }
 @media(max-width: 520px) {
   .wrap { width: calc(100% - 32px) }
   header .bar { flex-wrap: wrap; gap: 2px; padding-block: 10px 4px }
   nav { width: 100%; justify-content: space-between; gap: 8px }
-  #menu { grid-template-columns: 1fr }
+  #menu, .admin-menu { grid-template-columns: 1fr }
   .card img { height: clamp(125px,37vw,180px) }
   main { padding-bottom: 18px }
   footer .bar { flex-wrap: wrap; padding-block: 10px }
@@ -138,3 +138,36 @@ fieldset input {accent-color:#96602f}
   .dish {grid-template-columns:1fr;gap:18px}
   .profile {flex-wrap:wrap}
 }
+
+.outline.wide {width:100%}
+.admin .actions, .restaurants {flex-wrap:wrap}
+.admin > .actions {margin:16px 0 12px}
+#page.admin h2 {margin:0}
+.restaurants {display:flex; gap:8px; margin-bottom:12px}
+.restaurants button, .admin-menu .details {overflow-wrap:anywhere; min-width:0}
+.restaurant > div {flex:1 1 260px}
+.admin-menu {margin-top:12px}
+.admin-menu .card, .admin-menu .details {display:flex; flex-direction:column}
+.admin-menu .details {flex:1; padding:14px}
+.admin-menu .description {flex:1; font-size:14px; margin:4px 0 14px}
+.admin-menu .placeholder {display:grid; place-items:center; height:100px; background:var(--tint); font-size:32px}
+.admin-numbers {display:grid; grid-template-columns:1fr 1fr; gap:12px}
+.admin-numbers .field {margin:0; min-width:0}
+.admin dialog .field input[type=checkbox] {display:inline-block; width:17px; height:17px; min-height:0; margin:0 8px 0 0; vertical-align:middle; accent-color:#96602f}
+.admin dialog [role=alert] {color:#963622; margin-bottom:12px}
+.admin dialog .primary {min-height:43px; padding-inline:18px; font-size:15px}
+
+.courier .actions {flex-wrap:wrap}
+.courier .notice {margin-bottom:12px}
+.delivery-route {margin:14px 0; padding-left:6px}
+.delivery-route div {position:relative; padding-left:20px}
+.delivery-route div + div {margin-top:12px}
+.delivery-route div::before {content:""; position:absolute; top:6px; left:-5px; width:8px; height:8px; border:2px solid #bc7130; background:white; border-radius:50%}
+.delivery-route div:last-child::before {background:var(--accent)}
+.delivery-route div:first-child::after {content:""; position:absolute; left:0; top:20px; bottom:-16px; border-left:2px dashed var(--line)}
+.delivery-route dt {font-size:13px; color:var(--muted)}
+.delivery-route dd {margin:2px 0 0; font-weight:600}
+.courier summary {cursor:pointer; font-size:14px; padding-top:12px; border-top:1px solid var(--line)}
+.courier .cart-row {font-size:14px; padding-block:8px}
+.courier .confirm {margin-top:12px}
+.courier .confirm button {flex:1; margin:0}

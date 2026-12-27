@@ -23,6 +23,8 @@ export function Auth({register = false}: {register?: boolean}) {
     {register && <label className="field">Дата рождения<input type="date" name="birth" autoComplete="bday" max={new Date().toLocaleDateString('sv-SE')} required /></label>}
     <button className="primary wide">{register ? 'Зарегистрироваться' : 'Продолжить'}</button>
     <p className="hint" role="status">{message}</p>
+    {!register && <Link className="outline wide" to="/admin">Кабинет администратора · демо</Link>}
+    {!register && <Link className="outline wide" to="/courier">Кабинет курьера · демо</Link>}
     {search === '?next=checkout' && <Link className="back" to="/checkout">← К заказу</Link>}
   </form></main>;
 }
