@@ -5,7 +5,7 @@
 ## Стек
 - Язык: TypeScript, JavaScript
 - Бэкенд: NestJS 11
-- БД и ORM: PostgreSQL 17, Prisma 6
+- БД и ORM: PostgreSQL 17, Prisma 7
 - Фронтенд: React
 - Тесты и стиль: Jest, Supertest, React Testing Library
 - CI/CD: GitHub Actions
