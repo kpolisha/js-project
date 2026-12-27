@@ -171,3 +171,22 @@ fieldset input {accent-color:#96602f}
 .courier .cart-row {font-size:14px; padding-block:8px}
 .courier .confirm {margin-top:12px}
 .courier .confirm button {flex:1; margin:0}
+
+.primary:disabled, .outline:disabled {opacity:.55; cursor:not-allowed}
+.error {color:#963622}
+.field select {display:block; background:white; width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:10px; font:inherit; font-weight:400; font-size:14px; min-height:43px; margin-top:5px; color:inherit}
+.link-button {padding:8px 0; font-size:14px; font-weight:600; color:var(--muted); border-bottom:2px solid transparent}
+.link-button:hover {color:var(--ink)}
+.card .placeholder, .dish .placeholder, .line .placeholder {display:grid; place-items:center; width:100%; height:100px; background:var(--tint); color:#694c36; font-size:32px}
+.dish .placeholder {height:280px; border-radius:16px; font-size:48px}
+.line .placeholder.small {width:86px; height:62px; border-radius:10px; font-size:20px}
+.summary-row {display:flex; justify-content:space-between; gap:12px; padding:5px 0; font-size:14px}
+.totals .total {margin-top:10px; padding-top:10px; border-top:1px solid var(--line)}
+.totals {margin:14px 0 4px}
+.order-card small {display:block; margin-top:3px; color:var(--muted)}
+.order-items {list-style:none; padding:0; margin:10px 0 0}
+.order-items li {display:flex; justify-content:space-between; gap:12px; padding:5px 0; font-size:14px}
+.orders {display:grid; gap:0}
+@media(max-width:650px){
+  .line .placeholder.small {width:60px;height:50px;grid-row:span 2}
+}
