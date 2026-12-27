@@ -173,6 +173,23 @@ fieldset input {accent-color:#96602f}
 .courier .confirm button {flex:1; margin:0}
 
 .primary:disabled, .outline:disabled {opacity:.55; cursor:not-allowed}
+.stepper button:disabled {opacity:.4; cursor:not-allowed; background:transparent}
+.stock {font-size:13px; color:var(--muted); margin:4px 0 8px}
+.choices .filter {min-width:0; overflow-wrap:anywhere; text-align:left}
+.rating {color:#82430d; font-weight:650; font-size:14px}
+.choices .rating {white-space:nowrap; font-size:13px}
+.venue-link {display:block; padding:0; text-align:left; text-decoration:underline; text-underline-offset:3px}
+.venue h2 {margin:0; padding:0; font-size:20px}
+.venue .actions, .review .actions, .stars {flex-wrap:wrap}
+.venue .hint {margin-top:5px}
+.reviews {margin:12px 0}
+.venue .reviews {margin-bottom:0}
+.review {border-top:1px solid var(--line); padding-top:12px; margin-top:12px; overflow-wrap:anywhere}
+.review p {white-space:pre-wrap; margin-top:6px}
+.review fieldset {min-width:0}
+.stars {display:flex; gap:5px}
+.stars label {padding:6px 9px; cursor:pointer}
+.field select {display:block; width:100%; margin-top:5px; padding:10px; font:inherit; font-weight:400; color:inherit; background:white; border:1px solid var(--line); border-radius:10px}
 .error {color:#963622}
 .field select {display:block; background:white; width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:10px; font:inherit; font-weight:400; font-size:14px; min-height:43px; margin-top:5px; color:inherit}
 .link-button {padding:8px 0; font-size:14px; font-weight:600; color:var(--muted); border-bottom:2px solid transparent}

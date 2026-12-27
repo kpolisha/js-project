@@ -79,25 +79,26 @@ export function App() {
 }
 
 function AppShell() {
+  const { pathname } = useLocation();
   const [dishes, setDishes] = useState<DishDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const loadDishes = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      setDishes(await api.dishes.listPublic());
-    } catch (err) {
-      setError(getErrorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const [retry, setRetry] = useState(0);
+  const loadDishes = useCallback(() => setRetry(value => value + 1), []);
+  const catalogPage = pathname === '/' || pathname === '/cart' || pathname === '/checkout' || pathname.startsWith('/menu/');
+  const refreshKey = catalogPage ? pathname : '';
 
   useEffect(() => {
-    void loadDishes();
-  }, [loadDishes]);
+    let active = true;
+    setLoading(true);
+    setError('');
+    api.dishes.listPublic()
+      .then(rows => { if (active) setDishes(rows); })
+      .catch(err => { if (active) setError(getErrorMessage(err)); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [refreshKey, retry]);
 
   const cart = useCart(dishes);
 

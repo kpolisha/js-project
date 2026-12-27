@@ -6,6 +6,31 @@ import { jsonResponse } from '../test-utils';
 
 window.scrollTo = () => {};
 
+it('posts one restaurant rating from order history and displays the saved review', async () => {
+  localStorage.setItem('na-obed.auth.token', 'jwt');
+  let body: unknown;
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    switch (String(input)) {
+      case '/api/auth/me': return jsonResponse({ id: '1', role: 'client', email: 'client@example.com' });
+      case '/api/orders': return jsonResponse([{
+        id: '12', orderNumber: '12', status: 'delivered', restaurantId: '5', total: 400, createdAt: '2026-01-01',
+      }]);
+      case '/api/reviews':
+        body = JSON.parse(String(init?.body));
+        return jsonResponse({ id: '3', orderId: '12', rating: 4, comment: 'Хорошо', createdAt: '2026-01-02' });
+      default: return jsonResponse([]);
+    }
+  }));
+  render(<MemoryRouter initialEntries={['/account/orders']}><App /></MemoryRouter>);
+  fireEvent.click(await screen.findByText('Оценить ресторан'));
+  fireEvent.click(screen.getByLabelText('4 ★'));
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: ' Хорошо ' } });
+  fireEvent.click(screen.getByText('Отправить отзыв'));
+  expect(await screen.findByText('Хорошо')).toBeTruthy();
+  expect(body).toEqual({ orderId: '12', rating: 4, comment: 'Хорошо' });
+  expect(screen.queryByText('Оценить ресторан')).toBeNull();
+});
+
 afterEach(() => {
   cleanup();
   localStorage.clear();

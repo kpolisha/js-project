@@ -69,10 +69,20 @@ export interface OrderQuoteDto {
 
 export interface CreateOrderInput {
   items: CartItemInput[];
-  address: string;
+  address?: string;
+  deliveryAddressId?: string;
   comment?: string;
   payment: 'card' | 'cash';
   promoCode?: string;
+}
+
+export interface ReviewDto {
+  id: string;
+  orderId: string;
+  restaurantId: string;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
 }
 
 export interface OrderItemDto {
@@ -341,6 +351,14 @@ export const api = {
       request<{ deleted: boolean; id: string }>(`/api/dishes/${id}`, {
         method: 'DELETE',
       }),
+  },
+  reviews: {
+    byRestaurant: (id: string) => request<ReviewDto[]>(`/api/restaurants/${id}/reviews`),
+    mine: () => request<ReviewDto[]>('/api/reviews/my'),
+    create: (input: { orderId: string; rating: number; comment?: string }) =>
+      request<ReviewDto>('/api/reviews', { method: 'POST', body: JSON.stringify(input) }),
+    remove: (id: string) =>
+      request<{ deleted: boolean; id: string }>(`/api/reviews/${id}`, { method: 'DELETE' }),
   },
   orders: {
     quote: (items: CartItemInput[], promoCode?: string) =>

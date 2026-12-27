@@ -5,10 +5,11 @@ import {
   getErrorMessage,
   type OrderDto,
   type OrderQuoteDto,
+  type DeliveryAddressDto,
 } from '../api';
 import { useAuth } from '../auth';
-import { dishImage, dishPath, money } from '../dishes';
-import type { Cart } from '../cart';
+import { addressDetails, addressLine, dishImage, dishPath, money } from '../dishes';
+import { portionLimit, type Cart } from '../cart';
 import { Icon, Quantity } from '../shared';
 
 function EmptyCart() {
@@ -26,6 +27,7 @@ export function CartPage({ cart }: { cart: Cart }) {
   return (
     <main id="page" className="wrap narrow">
       <h1>Корзина</h1>
+      <p className="subtitle">{cart.items[0]?.dish.restaurantName}</p>
       {cart.items.length ? (
         <>
           <div className="panel rows">
@@ -45,10 +47,12 @@ export function CartPage({ cart }: { cart: Cart }) {
                       <strong>{dish.title}</strong>
                     </Link>
                     <small>{money(dish.price)} за порцию</small>
+                    {dish.stock !== undefined && <div className="stock">В наличии · {dish.stock} порц.</div>}
                   </div>
                   <Quantity
                     name={dish.title}
                     value={quantity}
+                    max={portionLimit(dish)}
                     onChange={(delta) => cart.change(dish.id, delta)}
                   />
                   <b>{money(dish.price * quantity)}</b>
@@ -87,6 +91,17 @@ export function Checkout({ cart }: { cart: Cart }) {
   const { user } = useAuth();
   const [payment, setPayment] = useState<'card' | 'cash'>('card');
   const [address, setAddress] = useState('');
+  const [addresses, setAddresses] = useState<DeliveryAddressDto[]>([]);
+  const [addressId, setAddressId] = useState('');
+  const [addressError, setAddressError] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    api.addresses.list()
+      .then(rows => { if (active) setAddresses(rows); })
+      .catch(() => { if (active) setAddressError(true); });
+    return () => { active = false; };
+  }, []);
   const [comment, setComment] = useState('');
   const [promoCode, setPromoCode] = useState('');
   const [quote, setQuote] = useState<OrderQuoteDto | null>(null);
@@ -148,7 +163,7 @@ export function Checkout({ cart }: { cart: Cart }) {
     if (!quote || quoteLoading || submitting) return;
 
     const trimmedAddress = address.trim();
-    if (!trimmedAddress) {
+    if (!addressId && !trimmedAddress) {
       setSubmitError('Укажите адрес доставки.');
       return;
     }
@@ -161,7 +176,7 @@ export function Checkout({ cart }: { cart: Cart }) {
           dishId: dish.id,
           quantity,
         })),
-        address: trimmedAddress,
+        ...(addressId ? { deliveryAddressId: addressId } : { address: trimmedAddress }),
         comment: comment.trim() || undefined,
         payment,
         promoCode: promoCode.trim() || undefined,
@@ -221,7 +236,17 @@ export function Checkout({ cart }: { cart: Cart }) {
         </section>
       ) : (
         <form className="panel" onSubmit={submit}>
-          <label className="field">
+          {addressError && <p className="hint">Не удалось загрузить сохранённые адреса. Введите адрес вручную.</p>}
+          {addresses.length > 0 && <label className="field">
+            Сохранённые адреса
+            <select value={addressId} onChange={event => setAddressId(event.target.value)}>
+              <option value="">Ввести новый адрес</option>
+              {addresses.map(row => <option key={row.id} value={row.id}>
+                {[addressLine(row), addressDetails(row)].filter(Boolean).join(', ')}
+              </option>)}
+            </select>
+          </label>}
+          {!addressId && <label className="field">
             Адрес доставки
             <input
               autoComplete="street-address"
@@ -231,7 +256,7 @@ export function Checkout({ cart }: { cart: Cart }) {
               value={address}
               onChange={(event) => setAddress(event.target.value)}
             />
-          </label>
+          </label>}
           <label className="field">
             Комментарий для курьера
             <textarea
@@ -317,7 +342,7 @@ export function Checkout({ cart }: { cart: Cart }) {
           )}
           <button
             className="primary wide"
-            disabled={!quote || quoteLoading || submitting || !address.trim()}
+            disabled={!quote || quoteLoading || submitting || (!addressId && !address.trim())}
           >
             {submitting
               ? 'Оформляем…'

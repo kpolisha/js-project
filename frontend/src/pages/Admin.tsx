@@ -11,6 +11,7 @@ import {
 } from '../api';
 import { dishImage, money } from '../dishes';
 import { Icon } from '../shared';
+import { Rating, RestaurantReviews } from '../components/Reviews';
 
 type Editor =
   | { kind: 'restaurant'; item?: RestaurantDto }
@@ -163,6 +164,7 @@ export function Admin() {
           <section className="panel actions restaurant">
             <div>
               <h3>{restaurant.name}</h3>
+              <Rating restaurant={restaurant} />
               <p className="hint">
                 {restaurant.address}
                 {restaurant.phone && ' · ' + restaurant.phone}
@@ -178,6 +180,7 @@ export function Admin() {
               Изменить ресторан
             </button>
           </section>
+          <RestaurantReviews key={restaurant.id} id={restaurant.id} onRemove={load} />
           <p role="status" className="hint">
             {notice}
           </p>

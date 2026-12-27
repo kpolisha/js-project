@@ -10,6 +10,12 @@ export interface CartChangeResult {
 
 const STORAGE_KEY = 'na-obed.cart.v1';
 
+// Ограничение количества одной позиции в CartItemDto.
+export function portionLimit(dish: DishDto) {
+  if (dish.isAvailable === false || dish.isActive === false) return 0;
+  return Math.min(dish.stock ?? 1000, 1000);
+}
+
 function loadCart(): Quantities {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -53,8 +59,7 @@ export function useCart(dishes: DishDto[]) {
           continue;
         }
 
-        const max = typeof dish.stock === 'number' ? dish.stock : quantity;
-        const clamped = Math.min(quantity, max);
+        const clamped = Math.min(quantity, portionLimit(dish));
         if (clamped <= 0) {
           changed = true;
           continue;
@@ -80,16 +85,17 @@ export function useCart(dishes: DishDto[]) {
       return { ok: false, message: 'Блюдо недоступно.' };
     }
 
+    const limit = portionLimit(dish);
     const current = quantities[id] ?? 0;
     const nextValue = Math.max(0, current + delta);
 
     if (delta > 0) {
-      if (dish.isAvailable === false) {
+      if (!limit) {
         return { ok: false, message: 'Блюдо отсутствует в наличии.' };
       }
 
-      if (typeof dish.stock === 'number' && nextValue > dish.stock) {
-        return { ok: false, message: `В наличии только ${dish.stock} порц.` };
+      if (nextValue > limit) {
+        return { ok: false, message: `Можно заказать до ${limit} порц.` };
       }
 
       const conflict = items.find(
@@ -106,7 +112,7 @@ export function useCart(dishes: DishDto[]) {
     }
 
     setQuantities((prev) => {
-      const value = Math.max(0, (prev[id] ?? 0) + delta);
+      const value = Math.min(limit, Math.max(0, (prev[id] ?? 0) + delta));
       if (value === 0) {
         const { [id]: _removed, ...rest } = prev;
         return rest;

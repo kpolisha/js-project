@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { api, getErrorMessage, type OrderDto, type UserRole } from '../api';
+import { api, getErrorMessage, type OrderDto, type ReviewDto, type UserRole } from '../api';
+import { OrderReview } from '../components/Reviews';
 import { roleHome, roleLabels, useAuth } from '../auth';
 import { formatAddress, money, statusLabel } from '../dishes';
 import { Icon } from '../shared';
@@ -217,6 +218,18 @@ function OrdersHistory() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [payingId, setPayingId] = useState('');
+  const [reviews, setReviews] = useState<ReviewDto[]>();
+  const [reviewError, setReviewError] = useState('');
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    setReviewError('');
+    api.reviews.mine()
+      .then(rows => { if (active) setReviews(rows); })
+      .catch(err => { if (active) setReviewError(getErrorMessage(err)); });
+    return () => { active = false; };
+  }, [retry]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -276,6 +289,10 @@ function OrdersHistory() {
           {error}
         </p>
       )}
+      {reviewError && <div className="notice" role="alert">
+        Не удалось загрузить ваши отзывы. {reviewError}
+        <button className="outline" onClick={() => setRetry(value => value + 1)}>Повторить</button>
+      </div>}
       <p role="status" className="hint">
         {notice}
       </p>
@@ -336,6 +353,14 @@ function OrdersHistory() {
                   {payingId === order.id ? 'Оплата…' : 'Оплатить'}
                 </button>
               )}
+              {reviews && order.restaurantId && <OrderReview
+                orderId={order.id}
+                review={reviews.find(row => row.orderId === order.id)}
+                onChange={saved => setReviews(prev => {
+                  const others = (prev ?? []).filter(row => row.orderId !== order.id);
+                  return saved ? [...others, saved] : others;
+                })}
+              />}
             </article>
           ))}
         </section>

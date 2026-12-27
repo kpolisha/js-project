@@ -19,11 +19,12 @@ interface Props {
   value: number;
   onChange: (delta: number) => void;
   min?: number;
+  max?: number;
 }
-export function Quantity({name, value, onChange, min = 0}: Props) {
+export function Quantity({name, value, onChange, min = 0, max = Infinity}: Props) {
   return <span className="stepper">
     <button aria-label={'Убрать порцию — ' + name} disabled={value <= min} onClick={() => onChange(-1)}>−</button>
     <output>{value}</output>
-    <button aria-label={'Добавить порцию — ' + name} onClick={() => onChange(1)}>+</button>
+    <button aria-label={'Добавить порцию — ' + name} disabled={value >= max} onClick={() => onChange(1)}>+</button>
   </span>;
 }
