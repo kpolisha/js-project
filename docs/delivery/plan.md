@@ -51,6 +51,8 @@
 | `isActive` | boolean | NOT NULL, DEFAULT true | Активен ли ресторан |
 | `createdAt` | timestamptz | NOT NULL, DEFAULT now() | Время создания |
 | `updatedAt` | timestamptz | NOT NULL, DEFAULT now() | Время обновления |
+| `ratingAvg` | numeric(10,2) | NOT NULL, DEFAULT 0 | Средний рейтинг ресторана |
+| `ratingCount` | integer | NOT NULL, DEFAULT 0 | Количество отзывов о ресторане |
 
 ### User
 | Поле | Тип | Ограничения | Описание |
@@ -246,6 +248,15 @@
 - **Важно**: Нужно проверять, что `OrderItem` содержит хотя бы одну позицию (не пустой заказ)
 - **Обоснование**: Сумма всегда пересчитывается на бэкенде (правило AGENTS.md)
 
+### Денормализация рейтинга ресторана
+- **Проблема**: Нужно быстро показывать средний рейтинг и количество отзывов в карточке ресторана
+- **Решение**: Поля `ratingAvg` (numeric(10,2), DEFAULT 0) и `ratingCount` (integer, DEFAULT 0) в таблице `Restaurant`
+- **Обоснование**: 
+  - `ratingCount` — количество отзывов, связанных с рестораном через `restaurantId`
+  - `ratingAvg` — средний рейтинг из всех отзывов о ресторане
+  - Поля обновляются на бэкенде при создании/удалении отзыва (в транзакции через `aggregate`)
+- **Важно**: Это не «вычисляемое поле» на уровне БД — Prisma не поддерживает автоматические вычисляемые поля. Обновление выполняет `ReviewService` в той же транзакции, что и создание отзыва
+
 ---
 
 ## 6. Модели Prisma
@@ -287,6 +298,8 @@ model Restaurant {
   isActive       Boolean                      @default(true)
   createdAt      DateTime                     @default(now())
   updatedAt      DateTime                     @updatedAt
+  ratingAvg      Decimal                      @default(0)
+  ratingCount    Int                          @default(0)
 
   dishes         Dish[]                       // Блюда ресторана
   orders         Order[]                      // Заказы в ресторане
@@ -430,6 +443,10 @@ model Review {
 - Добавить индексы на часто фильтруемые поля (status, city, country и т.д.)
 - Добавить UNIQUE constraint на колонку `name` в таблице `Restaurant`
 
+### Миграция 3: Добавление полей ratingAvg и ratingCount в Restaurant
+
+- Добавить `ratingAvg` (numeric(10,2), DEFAULT 0) и `ratingCount` (integer, DEFAULT 0) в таблицу `Restaurant`
+
 ---
 
 ## 8. Валидация на уровне приложения (NestJS)
@@ -494,6 +511,7 @@ model Review {
   - При создании отзыва: проверить, что пользователь существует и заказ существует (orderId обязателен)
   - Проверка рейтинга (1-5) с CHECK constraint
   - Привязка отзыва к заказу через orderId
+  - Пересчёт `ratingAvg` и `ratingCount` в `Restaurant` в той же транзакции (через `aggregate`)
 
 ---
 
@@ -540,7 +558,14 @@ model Review {
 
 ## 11. Маппинг статусов (для фронтенда)
 
-| DB значение | Русский перевод | |-------------|-----------------| | `awaiting_payment` | ожидает_оплаты | | `paid` | оплачен | | `accepted` | принят | | `delivering` | доставляется | | `delivered` | доставлен | | `closed` | закрыт |
+| DB значение | Русский перевод |
+|---|---|
+| `awaiting_payment`	| ожидает_оплаты |
+| `paid`	| оплачен |
+| `accepted`	| принят |
+| `delivering`	| доставляется |
+| `delivered`	| доставлен |
+| `closed`	| закрыт |
 
 ### Функции маппинга статусов (TypeScript)
 
